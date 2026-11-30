@@ -7,13 +7,62 @@
 
   const STORAGE_KEYS = {
     lastBrowserUrl: "lastBrowserUrl",
+    language: "language",
   };
 
   const MESSAGE_TYPES = {
     GET_ENABLED: "GET_ENABLED",
+    GET_LANGUAGE: "GET_LANGUAGE",
     STATE_CHANGED: "STATE_CHANGED",
+    LANGUAGE_CHANGED: "LANGUAGE_CHANGED",
     NAVIGATE_FROM_CONTENT: "NAVIGATE_FROM_CONTENT",
   };
+
+  const SUPPORTED_LANGUAGES = new Set(["en", "es"]);
+
+  const I18N = {
+    en: {
+      panelAria: "Floating numeric keypad",
+      title: "Numeric Keypad",
+      min: "Minimize keypad",
+      max: "Expand keypad",
+      hide: "Hide",
+      modeAria: "Keypad mode",
+      numeric: "Numeric",
+      browser: "Browser",
+      hint: "Use keypad digits in fields or browser inputs.",
+      browserToolsAria: "Browser tools",
+      mainPlaceholder: "URL or search query",
+      tailPlaceholder: "Tail segment (optional)",
+      go: "Go",
+      clear: "Clear",
+      back: "Back",
+      del: "Del",
+    },
+    es: {
+      panelAria: "Teclado numérico flotante",
+      title: "Teclado Numérico",
+      min: "Minimizar teclado",
+      max: "Expandir teclado",
+      hide: "Ocultar",
+      modeAria: "Modo del teclado",
+      numeric: "Numérico",
+      browser: "Navegador",
+      hint: "Usa dígitos en campos o en entradas del navegador.",
+      browserToolsAria: "Herramientas de navegador",
+      mainPlaceholder: "URL o búsqueda",
+      tailPlaceholder: "Segmento final (opcional)",
+      go: "Ir",
+      clear: "Limpiar",
+      back: "Atrás",
+      del: "Supr",
+    },
+  };
+
+  function normalizeLanguage(value) {
+    const language = typeof value === "string" ? value.toLowerCase() : "en";
+    return SUPPORTED_LANGUAGES.has(language) ? language : "en";
+  }
 
   const BLOCKED_INPUT_TYPES = new Set([
     "button",
@@ -525,6 +574,7 @@
       this.onKeyPress = options.onKeyPress;
       this.onModeChanged = options.onModeChanged;
       this.onGoRequested = options.onGoRequested;
+      this.language = normalizeLanguage(options.language || "en");
 
       this.mode = "browser";
       this.minimized = false;
@@ -544,6 +594,11 @@
       this.tailInput = null;
       this.goBtn = null;
       this.clearBtn = null;
+      this.titleNode = null;
+      this.tabRow = null;
+      this.numericHint = null;
+      this.backBtn = null;
+      this.deleteBtn = null;
 
       this.cleanupFns = [];
       this.dragState = null;
@@ -569,6 +624,7 @@
 
       this.cacheElements();
       this.bindEvents();
+      this.applyI18n();
       this.applyMode(this.mode);
       this.applyMinimizedState();
 
@@ -761,18 +817,18 @@
         </style>
         <div class="panel" id="kpPanel" role="group" aria-label="Floating numeric keypad">
           <div class="header" id="kpHeader">
-            <h2 class="title">Numeric Keypad</h2>
+            <h2 class="title" id="kpTitle">Numeric Keypad</h2>
             <div class="header-actions">
               <button type="button" class="small-btn" id="kpMinBtn" aria-label="Minimize keypad">_</button>
               <button type="button" class="small-btn" id="kpHideBtn" aria-label="Hide keypad">Hide</button>
             </div>
           </div>
           <div class="panel-body" id="kpPanelBody">
-            <div class="tab-row" role="tablist" aria-label="Keypad mode">
+            <div class="tab-row" id="kpTabRow" role="tablist" aria-label="Keypad mode">
               <button type="button" class="tab" id="kpTabNumeric" role="tab" aria-selected="false">Numeric</button>
               <button type="button" class="tab" id="kpTabBrowser" role="tab" aria-selected="true">Browser</button>
             </div>
-            <p class="numeric-hint">Use keypad digits in fields or browser inputs.</p>
+            <p class="numeric-hint" id="kpNumericHint">Use keypad digits in fields or browser inputs.</p>
             <section class="browser-tools active" id="kpBrowserTools" aria-label="Browser tools">
               <input id="kpBrowserMain" type="text" placeholder="URL or search query" autocomplete="off" />
               <input id="kpBrowserTail" type="text" placeholder="Tail segment (optional)" autocomplete="off" />
@@ -791,9 +847,9 @@
               <button type="button" class="key-btn" data-key="digit" data-value="1">1</button>
               <button type="button" class="key-btn" data-key="digit" data-value="2">2</button>
               <button type="button" class="key-btn" data-key="digit" data-value="3">3</button>
-              <button type="button" class="key-btn" data-key="backspace">Back</button>
+              <button type="button" class="key-btn" id="kpBackBtn" data-key="backspace">Back</button>
               <button type="button" class="key-btn" data-key="digit" data-value="0">0</button>
-              <button type="button" class="key-btn" data-key="delete">Del</button>
+              <button type="button" class="key-btn" id="kpDeleteBtn" data-key="delete">Del</button>
             </div>
           </div>
         </div>
@@ -814,6 +870,11 @@
       this.clearBtn = this.shadowRoot.getElementById("kpClearBtn");
       this.grid = this.shadowRoot.getElementById("kpGrid");
       this.header = this.shadowRoot.getElementById("kpHeader");
+      this.titleNode = this.shadowRoot.getElementById("kpTitle");
+      this.tabRow = this.shadowRoot.getElementById("kpTabRow");
+      this.numericHint = this.shadowRoot.getElementById("kpNumericHint");
+      this.backBtn = this.shadowRoot.getElementById("kpBackBtn");
+      this.deleteBtn = this.shadowRoot.getElementById("kpDeleteBtn");
     }
 
     addListener(target, event, handler, options) {
@@ -942,6 +1003,64 @@
       this.addListener(window, "resize", () => this.constrainToViewport());
     }
 
+    setLanguage(language) {
+      this.language = normalizeLanguage(language);
+      this.applyI18n();
+      this.applyMinimizedState();
+    }
+
+    applyI18n() {
+      if (!this.shadowRoot) {
+        return;
+      }
+
+      const text = I18N[this.language] || I18N.en;
+
+      if (this.panel) {
+        this.panel.setAttribute("aria-label", text.panelAria);
+      }
+      if (this.titleNode) {
+        this.titleNode.textContent = text.title;
+      }
+      if (this.hideBtn) {
+        this.hideBtn.textContent = text.hide;
+        this.hideBtn.setAttribute("aria-label", text.hide);
+      }
+      if (this.tabRow) {
+        this.tabRow.setAttribute("aria-label", text.modeAria);
+      }
+      if (this.numericTab) {
+        this.numericTab.textContent = text.numeric;
+      }
+      if (this.browserTab) {
+        this.browserTab.textContent = text.browser;
+      }
+      if (this.numericHint) {
+        this.numericHint.textContent = text.hint;
+      }
+      if (this.browserTools) {
+        this.browserTools.setAttribute("aria-label", text.browserToolsAria);
+      }
+      if (this.mainInput) {
+        this.mainInput.placeholder = text.mainPlaceholder;
+      }
+      if (this.tailInput) {
+        this.tailInput.placeholder = text.tailPlaceholder;
+      }
+      if (this.goBtn) {
+        this.goBtn.textContent = text.go;
+      }
+      if (this.clearBtn) {
+        this.clearBtn.textContent = text.clear;
+      }
+      if (this.backBtn) {
+        this.backBtn.textContent = text.back;
+      }
+      if (this.deleteBtn) {
+        this.deleteBtn.textContent = text.del;
+      }
+    }
+
     applyMode(mode) {
       this.mode = mode === "numeric" ? "numeric" : "browser";
       this.numericTab.setAttribute(
@@ -968,13 +1087,15 @@
         return;
       }
 
+      const text = I18N[this.language] || I18N.en;
+
       this.panel.classList.toggle("minimized", this.minimized);
       if (this.minimized) {
         this.minimizeBtn.textContent = "+";
-        this.minimizeBtn.setAttribute("aria-label", "Expand keypad");
+        this.minimizeBtn.setAttribute("aria-label", text.max);
       } else {
         this.minimizeBtn.textContent = "_";
-        this.minimizeBtn.setAttribute("aria-label", "Minimize keypad");
+        this.minimizeBtn.setAttribute("aria-label", text.min);
       }
 
       this.constrainToViewport();
@@ -1175,6 +1296,11 @@
       this.clearBtn = null;
       this.grid = null;
       this.header = null;
+      this.titleNode = null;
+      this.tabRow = null;
+      this.numericHint = null;
+      this.backBtn = null;
+      this.deleteBtn = null;
       this.dragState = null;
     }
   }
@@ -1182,12 +1308,14 @@
   class FloatingNumericKeypadApp {
     constructor() {
       this.enabled = false;
+      this.language = "en";
       this.tracker = new EditableTargetTracker();
       this.operator = new EditableOperator(this.tracker);
       this.keypad = new KeypadUI({
         onKeyPress: (action, value) => this.handleKeyPress(action, value),
         onModeChanged: () => {},
         onGoRequested: (value) => this.handleGoRequested(value),
+        language: this.language,
       });
 
       this.onRuntimeMessage = this.onRuntimeMessage.bind(this);
@@ -1196,6 +1324,13 @@
 
     async start() {
       try {
+        const languageResponse = await sendRuntimeMessage({
+          type: MESSAGE_TYPES.GET_LANGUAGE,
+        });
+        if (languageResponse?.ok) {
+          this.setLanguage(languageResponse.language);
+        }
+
         const response = await sendRuntimeMessage({
           type: MESSAGE_TYPES.GET_ENABLED,
         });
@@ -1220,10 +1355,16 @@
       if (this.enabled) {
         this.tracker.start();
         this.keypad.mount();
+        this.keypad.setLanguage(this.language);
       } else {
         this.keypad.destroy();
         this.tracker.stop();
       }
+    }
+
+    setLanguage(language) {
+      this.language = normalizeLanguage(language);
+      this.keypad.setLanguage(this.language);
     }
 
     onRuntimeMessage(message, _sender, sendResponse) {
@@ -1233,6 +1374,12 @@
 
       if (message.type === MESSAGE_TYPES.STATE_CHANGED) {
         this.setEnabled(Boolean(message.enabled));
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPES.LANGUAGE_CHANGED) {
+        this.setLanguage(message.language);
         sendResponse({ ok: true });
       }
     }

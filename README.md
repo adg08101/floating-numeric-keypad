@@ -5,6 +5,7 @@ Chrome extension (Manifest V3) that adds a floating on-screen numeric keypad for
 ## Features
 
 - Enable/disable from popup with persistent state.
+- English/Spanish language switch from popup with live updates.
 - Floating keypad with two modes:
   - Numeric mode: digits + backspace/delete for page fields.
   - Browser mode: URL/search input and navigation.

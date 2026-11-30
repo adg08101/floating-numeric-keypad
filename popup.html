@@ -1,36 +1,53 @@
 <!doctype html>
 <html lang="en">
-  <head>
+
+<head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Floating Numeric Keypad</title>
     <link rel="stylesheet" href="popup.css" />
-  </head>
-  <body>
+</head>
+
+<body>
     <main class="popup" aria-labelledby="title">
-      <header class="header">
-        <h1 id="title" class="title">Floating Numeric Keypad</h1>
-        <p class="subtitle">Quick numeric input and browser navigation.</p>
-      </header>
+        <header class="header">
+            <h1 id="title" class="title">Floating Numeric Keypad</h1>
+            <p class="subtitle" id="subtitleText">Quick numeric input and browser navigation.</p>
+        </header>
 
-      <section class="toggle-section" aria-label="Extension state">
-        <div class="toggle-row">
-          <label class="switch" for="enabledToggle" aria-label="Enable extension">
-            <input id="enabledToggle" type="checkbox" role="switch" aria-checked="true" />
-            <span class="slider" aria-hidden="true"></span>
-          </label>
-          <div class="state-wrap">
-            <span class="state-label">Status</span>
-            <span id="statusText" class="status enabled" aria-live="polite">Enabled</span>
-          </div>
-        </div>
-      </section>
+        <section class="toggle-section" aria-label="Extension state">
+            <div class="toggle-row">
+                <label class="switch" for="enabledToggle" aria-label="Enable extension">
+                    <input id="enabledToggle" type="checkbox" role="switch" aria-checked="true" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+                <div class="state-wrap">
+                    <span class="state-label" id="stateLabelText">Status</span>
+                    <span id="statusText" class="status enabled" aria-live="polite">Enabled</span>
+                </div>
+            </div>
+        </section>
 
-      <footer class="footer">
-        <span class="version-label">Version</span>
-        <span id="versionText">-</span>
-      </footer>
+        <section class="toggle-section language-section" aria-label="Language selection">
+            <div class="language-row">
+                <span class="state-label" id="languageLabelText">Language</span>
+                <div class="lang-switch-wrap">
+                    <span class="lang-tag">EN</span>
+                    <label class="switch" for="languageToggle" aria-label="Switch language to Spanish">
+                        <input id="languageToggle" type="checkbox" role="switch" aria-checked="false" />
+                        <span class="slider" aria-hidden="true"></span>
+                    </label>
+                    <span class="lang-tag">ES</span>
+                </div>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <span class="version-label" id="versionLabelText">Version</span>
+            <span id="versionText">-</span>
+        </footer>
     </main>
     <script src="popup.js"></script>
-  </body>
+</body>
+
 </html>
