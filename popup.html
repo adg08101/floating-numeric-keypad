@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Floating Numeric Keypad</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup" aria-labelledby="title">
+      <header class="header">
+        <h1 id="title" class="title">Floating Numeric Keypad</h1>
+        <p class="subtitle">Quick numeric input and browser navigation.</p>
+      </header>
+
+      <section class="toggle-section" aria-label="Extension state">
+        <div class="toggle-row">
+          <label class="switch" for="enabledToggle" aria-label="Enable extension">
+            <input id="enabledToggle" type="checkbox" role="switch" aria-checked="true" />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+          <div class="state-wrap">
+            <span class="state-label">Status</span>
+            <span id="statusText" class="status enabled" aria-live="polite">Enabled</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span class="version-label">Version</span>
+        <span id="versionText">-</span>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
