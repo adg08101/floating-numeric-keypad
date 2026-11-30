@@ -1,14 +1,25 @@
 const STORAGE_KEYS = {
   enabled: "enabled",
   lastBrowserUrl: "lastBrowserUrl",
+  language: "language",
 };
 
 const MESSAGE_TYPES = {
   GET_ENABLED: "GET_ENABLED",
   SET_ENABLED: "SET_ENABLED",
+  GET_LANGUAGE: "GET_LANGUAGE",
+  SET_LANGUAGE: "SET_LANGUAGE",
   STATE_CHANGED: "STATE_CHANGED",
+  LANGUAGE_CHANGED: "LANGUAGE_CHANGED",
   NAVIGATE_FROM_CONTENT: "NAVIGATE_FROM_CONTENT",
 };
+
+const SUPPORTED_LANGUAGES = new Set(["en", "es"]);
+
+function normalizeLanguage(value) {
+  const language = typeof value === "string" ? value.toLowerCase() : "en";
+  return SUPPORTED_LANGUAGES.has(language) ? language : "en";
+}
 
 function storageGet(defaults) {
   return new Promise((resolve) => {
@@ -149,27 +160,58 @@ async function broadcastStateChange(enabled) {
   }
 }
 
+async function broadcastLanguageChange(language) {
+  const tabs = await queryTabs({});
+
+  for (const tab of tabs) {
+    if (!tab || typeof tab.id !== "number" || !canInjectIntoUrl(tab.url)) {
+      continue;
+    }
+
+    try {
+      await sendMessageToTab(tab.id, {
+        type: MESSAGE_TYPES.LANGUAGE_CHANGED,
+        language,
+      });
+    } catch (_error) {}
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   try {
-    const result = await storageGet({ [STORAGE_KEYS.enabled]: true });
+    const result = await storageGet({
+      [STORAGE_KEYS.enabled]: true,
+      [STORAGE_KEYS.language]: "en",
+    });
     const enabled = typeof result.enabled === "boolean" ? result.enabled : true;
+    const language = normalizeLanguage(result.language);
 
     if (typeof result.enabled !== "boolean") {
       await storageSet({ [STORAGE_KEYS.enabled]: true });
     }
 
+    if (language !== result.language) {
+      await storageSet({ [STORAGE_KEYS.language]: language });
+    }
+
     if (enabled) {
       await broadcastStateChange(true);
     }
+
+    await broadcastLanguageChange(language);
   } catch (_error) {}
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   try {
-    const result = await storageGet({ [STORAGE_KEYS.enabled]: true });
+    const result = await storageGet({
+      [STORAGE_KEYS.enabled]: true,
+      [STORAGE_KEYS.language]: "en",
+    });
     if (result.enabled) {
       await broadcastStateChange(true);
     }
+    await broadcastLanguageChange(normalizeLanguage(result.language));
   } catch (_error) {}
 });
 
@@ -187,11 +229,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (message.type === MESSAGE_TYPES.GET_LANGUAGE) {
+        const result = await storageGet({ [STORAGE_KEYS.language]: "en" });
+        sendResponse({
+          ok: true,
+          language: normalizeLanguage(result.language),
+        });
+        return;
+      }
+
       if (message.type === MESSAGE_TYPES.SET_ENABLED) {
         const enabled = Boolean(message.enabled);
         await storageSet({ [STORAGE_KEYS.enabled]: enabled });
         await broadcastStateChange(enabled);
         sendResponse({ ok: true, enabled });
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPES.SET_LANGUAGE) {
+        const language = normalizeLanguage(message.language);
+        await storageSet({ [STORAGE_KEYS.language]: language });
+        await broadcastLanguageChange(language);
+        sendResponse({ ok: true, language });
         return;
       }
 
